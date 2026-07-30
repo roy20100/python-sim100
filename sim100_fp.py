@@ -154,15 +154,15 @@ def fpmul(m1, m2, m3):
         mhp = [0] * 8
         mlp = [0] * 8
         for j in range(4):
-            k = i + j
+            k = i + j + 2
             mal = ma[i] & 63
             mah = (ma[i] >> 6) & 3
             mbl = mb[j] & 63
             mbh = (mb[j] >> 6) & 3
             ipl = mal * mbl + (mal * mbh + mah * mbl) * 64
             iph = mah * mbh * 16
-            mhp[k - 1] = (ipl >> 8) + iph
-            mlp[k]     = ipl & 0xFF
+            mhp[k - 2] = (ipl >> 8) + iph
+            mlp[k - 1] = ipl & 0xFF
         tcadd(mhp, mc, mc, 8)
         tcadd(mlp, mc, mc, 8)
 
