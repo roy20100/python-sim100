@@ -192,7 +192,7 @@ class SimState:
         self.ZERO6  = [0] * 6
         self.ONE2   = [0, 1]
         self.MONE2  = [255, 255]   # -1 as two bytes (two's complement)
-        self.M21    = [255, 254]   # -2
+        self.M21    = [255, 239]   # -17; PSA is incremented before branching
         self.P512   = [2, 0]       # +512
         self.M512   = [254, 0]     # -512
 
