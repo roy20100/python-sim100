@@ -824,16 +824,12 @@ def run_debugger(st: SimState = None):
             if not (1 <= opn <= NMEM):
                 print(" ?"); continue
             locv += 1
-            loc_out = locv - (st.OFF if opn == 1 else 0)
-            print(f" {REG_NAMES[opn-1]:4s}  {numout(loc_out, st.H)}", end='  ')
             re_examine()
 
         elif c == '-':  # Decrement
             if not (1 <= opn <= NMEM):
                 print(" ?"); continue
             locv -= 1
-            loc_out = locv - (st.OFF if opn == 1 else 0)
-            print(f" {REG_NAMES[opn-1]:4s}  {numout(loc_out, st.H)}", end='  ')
             re_examine()
 
         elif c == 'I':  # IORST
