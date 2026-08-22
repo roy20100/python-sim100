@@ -194,6 +194,7 @@ class SimState:
         self.MONE2  = [255, 255]   # -1 as two bytes (two's complement)
         self.M21    = [255, 254]   # -2
         self.P512   = [2, 0]       # +512
+        self.M512   = [254, 0]     # -512
 
 
 # ---------------------------------------------------------------------------
@@ -920,6 +921,20 @@ def _update_status(st, fv, cb):
     if dpaf > 0 and not st.IVAL:
         _dpa_update(st, dpaf)
 
+    # SOP=0, SPS=12..15: direct S-pad writes (Fortran 31000).
+    if st.SOPF == 0 and st.SPSF >= 12:
+        ta2 = [0, 0]
+        if st.SPSF == 12:
+            rmov(st.PNLBS, ta2, 2)
+        elif st.SPSF == 13:
+            movprt(st.DPBS, 1, ta2, 1, 6, 2, 2)
+            tcadd(ta2, st.M512, ta2, 2)
+        elif st.SPSF == 14:
+            movprt(st.DPBS, 5, ta2, 1, 6, 2, 2)
+        else:
+            ta2[1] = (st.DPBS[2] % 4) * 32 + (st.DPBS[3] // 8) % 32
+        mem.mwrit(ta2, st.SP, st.SPDV, st.SPSIZE, 2, 1)
+
     # FLAG update
     rmov(st.NWFLAG, st.FLAG, 2)
     st.NWFLAG[0] = 0; st.NWFLAG[1] = 0
@@ -1016,7 +1031,7 @@ def _ldreg(st, a2f):
         if not ((st.SOPF == 0 and st.SPSF >= 8) or st.SOPF > 1):
             ta2 = [0, 0]
             movprt(st.DPBS, 5, ta2, 1, 6, 2, 2)
-            mem.mwrit(ta2, mem.SP, st.SPDV, mem.SPSIZE, 2, 1)
+            mem.mwrit(ta2, st.SP, st.SPDV, st.SPSIZE, 2, 1)
     elif a2f == 6:  # LDSTAT – load STATUS (deferred via NWSTAT/LDAPS)
         movprt(st.DPBS, 5, st.NWSTAT, 1, 6, 2, 2)
         st.LDAPS = 1
