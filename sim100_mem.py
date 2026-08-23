@@ -25,7 +25,7 @@ PS = [[0, 0, 0, 0] for _ in range(PSSIZE)]
 # Main Data Memory – up to 512 locations × 3 words
 # Supports paging: PAGNUM pages × PAGSIZ locations each
 PAGNUM = 1
-PAGSIZ = 512
+PAGSIZ = 8192
 MD = [[0, 0, 0] for _ in range(PAGNUM * PAGSIZ)]
 
 # Table Memory
