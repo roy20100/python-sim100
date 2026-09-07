@@ -24,8 +24,12 @@ PS = [[0, 0, 0, 0] for _ in range(PSSIZE)]
 
 # Main Data Memory – up to 512 locations × 3 words
 # Supports paging: PAGNUM pages × PAGSIZ locations each
+# Widened to a single flat 32K-word page -- we're not constrained by real
+# 1979 MD chip cost/bandwidth the way an installed AP-120B host was, so
+# there's no need to model paging via MAE for programs that just want a
+# bigger flat MD (e.g. MANDEL240's two 16K ping-pong halves at 0/16384).
 PAGNUM = 1
-PAGSIZ = 8192
+PAGSIZ = 32768
 MD = [[0, 0, 0] for _ in range(PAGNUM * PAGSIZ)]
 
 # Table Memory

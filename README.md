@@ -329,7 +329,7 @@ IBM hex values for exact AP bit patterns.
 | Region | Hardware address (octal) | Size | Description |
 |--------|--------------------------|------|-------------|
 | PS | 000000 – 000777 | 512 × 64-bit | Program store |
-| MD | per MAE page (IO[24]) | 512 × 38-bit per page | Main data memory, 16 pages |
+| MD | per MAE page (IO[24]) | 32768 × 38-bit per page (`PAGSIZ` in `sim100_mem.py`) | Main data memory, `PAGNUM`=1 page configured |
 | TM FFT table | 000000 – 000077 | 64 × 38-bit | FFT cosine coefficients |
 | *(hole)* | 000100 – 003777 | — | Unmapped |
 | TM function coefficients | 004000 – 004454 | 301 × 38-bit | Reciprocals, trig, math constants |

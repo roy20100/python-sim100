@@ -394,9 +394,7 @@ def _display_reg(st, opn, locv, reg):
         val = pakrg(wrk)
         print(numout(val, st.H))
     elif typ == 2:
-        if st.FP == 2:
-            print(f" {numout(_fmt1_decode(reg), st.H)}")
-        elif st.FP:
+        if st.FP:
             dec, iov = fpout(reg, st.MAXEX)
             if iov:
                 print("OUT OF RANGE")
@@ -595,14 +593,7 @@ def _cmd_yank(st, mem_type, iv):
         jj = ii + icnt - 1
         for i in range(ii, jj + 1):
             if mem_type >= 2:
-                if st.FP == 2:
-                    val = int(f.readline().strip())
-                    reg = _fmt1_encode(val)
-                    if mem_type == 2:
-                        mem.mdmem(2, i - 1, reg)
-                    else:
-                        mem.tmmem(2, i - 1, reg)
-                elif st.FP:
+                if st.FP:
                     val = float(f.readline().strip())
                     reg = fpinpt(val)
                     if mem_type == 2:
@@ -646,9 +637,7 @@ def _cmd_write(st, mem_type, iv, icnt):
                     mem.mdmem(1, i, reg)
                 else:
                     mem.tmmem(1, i, reg)
-                if st.FP == 2:
-                    f.write(f"{_fmt1_decode(reg)}   \"{numout(i, st.H)}\"\n")
-                elif st.FP:
+                if st.FP:
                     dec, iov = fpout(reg, st.MAXEX)
                     if iov:
                         f.write(f"  OUT OF RANGE\n")
@@ -867,14 +856,7 @@ def run_debugger(st: SimState = None):
                 except ValueError:
                     print(" ?"); continue
             elif typ == 2:
-                if st.FP == 2:
-                    try:
-                        val = int(cmd[1:].strip() or '0', st.H)
-                        new_reg = _fmt1_encode(val)
-                        rmov(new_reg, reg, 6)
-                    except ValueError:
-                        print(" ?"); continue
-                elif st.FP:
+                if st.FP:
                     try:
                         val = float(cmd[1:].strip() or '0')
                         new_reg = fpinpt(val)
