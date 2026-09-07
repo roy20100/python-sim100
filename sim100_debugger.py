@@ -394,7 +394,9 @@ def _display_reg(st, opn, locv, reg):
         val = pakrg(wrk)
         print(numout(val, st.H))
     elif typ == 2:
-        if st.FP:
+        if st.FP == 2:
+            print(f" {numout(_fmt1_decode(reg), st.H)}")
+        elif st.FP:
             dec, iov = fpout(reg, st.MAXEX)
             if iov:
                 print("OUT OF RANGE")
@@ -503,37 +505,44 @@ def _cmd_load(st):
         if k == 3:   # unused
             continue
         if k == 1:   # CODE block
-            if icnt == 0:
-                continue
-            jj = min(icnt, bufsiz)
-            buffer = []
-            for _ in range(0, jj, 8):
-                r = read_record()
-                if r is None:
-                    break
-                buffer.extend(r)
-            if idest == 0:   # PS
-                reg = [0] * 8
-                for i in range(jj):
-                    if (i % 4) == 0:
-                        reg = [0] * 8
-                    wrk = unpkrg(buffer[i])
-                    j = (i % 4) * 2
-                    movprt(wrk, 1, reg, j + 1, 2, 8, 2)
-                    if (i % 4) == 3:
-                        mem.psmem(2, iaddr, reg)
+            # FTN 5470: a block bigger than BUFSIZ (200) is read and written
+            # BUFSIZ words at a time, looping (GOTO 5470) until ICNT is
+            # exhausted -- IADDR keeps incrementing across chunks. A single
+            # top-of-loop chunk read silently truncated any block over 200
+            # words (e.g. an 81-location, 324-word PS program).
+            while icnt != 0:
+                jj = min(icnt, bufsiz)
+                buffer = []
+                for _ in range(0, jj, 8):
+                    r = read_record()
+                    if r is None:
+                        break
+                    buffer.extend(r)
+                if idest == 0:   # PS
+                    reg = [0] * 8
+                    for i in range(jj):
+                        if (i % 4) == 0:
+                            reg = [0] * 8
+                        wrk = unpkrg(buffer[i])
+                        j = (i % 4) * 2
+                        movprt(wrk, 1, reg, j + 1, 2, 8, 2)
+                        if (i % 4) == 3:
+                            mem.psmem(2, iaddr, reg)
+                            iaddr += 1
+                else:            # MD
+                    if pg != pgcrnt:
+                        tmp = [0]*6; tmp[5] = pg
+                        mwrit(tmp, mem.IODEV, 24, mem.IOSIZE, 6, 3)
+                        pgcrnt = pg
+                    for i in range(0, jj, 2):
+                        reg = [0]*6
+                        movprt(unpkrg(buffer[i]),   1, reg, 3, 2, 6, 2)
+                        movprt(unpkrg(buffer[i+1]), 1, reg, 5, 2, 6, 2)
+                        mem.mdmem(2, iaddr, reg)
                         iaddr += 1
-            else:            # MD
-                if pg != pgcrnt:
-                    tmp = [0]*6; tmp[5] = pg
-                    mwrit(tmp, mem.IODEV, 24, mem.IOSIZE, 6, 3)
-                    pgcrnt = pg
-                for i in range(0, jj, 2):
-                    reg = [0]*6
-                    movprt(unpkrg(buffer[i]),   1, reg, 3, 2, 6, 2)
-                    movprt(unpkrg(buffer[i+1]), 1, reg, 5, 2, 6, 2)
-                    mem.mdmem(2, iaddr, reg)
-                    iaddr += 1
+                if jj == icnt:
+                    break
+                icnt -= jj
         elif k == 2:  # DB INITIALIZED VALUES
             for _ in range(icnt):
                 rec2 = read_record()
@@ -586,7 +595,14 @@ def _cmd_yank(st, mem_type, iv):
         jj = ii + icnt - 1
         for i in range(ii, jj + 1):
             if mem_type >= 2:
-                if st.FP:
+                if st.FP == 2:
+                    val = int(f.readline().strip())
+                    reg = _fmt1_encode(val)
+                    if mem_type == 2:
+                        mem.mdmem(2, i - 1, reg)
+                    else:
+                        mem.tmmem(2, i - 1, reg)
+                elif st.FP:
                     val = float(f.readline().strip())
                     reg = fpinpt(val)
                     if mem_type == 2:
@@ -630,7 +646,9 @@ def _cmd_write(st, mem_type, iv, icnt):
                     mem.mdmem(1, i, reg)
                 else:
                     mem.tmmem(1, i, reg)
-                if st.FP:
+                if st.FP == 2:
+                    f.write(f"{_fmt1_decode(reg)}   \"{numout(i, st.H)}\"\n")
+                elif st.FP:
                     dec, iov = fpout(reg, st.MAXEX)
                     if iov:
                         f.write(f"  OUT OF RANGE\n")
@@ -849,7 +867,14 @@ def run_debugger(st: SimState = None):
                 except ValueError:
                     print(" ?"); continue
             elif typ == 2:
-                if st.FP:
+                if st.FP == 2:
+                    try:
+                        val = int(cmd[1:].strip() or '0', st.H)
+                        new_reg = _fmt1_encode(val)
+                        rmov(new_reg, reg, 6)
+                    except ValueError:
+                        print(" ?"); continue
+                elif st.FP:
                     try:
                         val = float(cmd[1:].strip() or '0')
                         new_reg = fpinpt(val)

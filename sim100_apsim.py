@@ -103,6 +103,10 @@ class SimState:
 
         self.FA     = [0] * 6   # FA accumulator
         self.FM     = [0] * 6   # FM accumulator
+        self.A1     = [0] * 6   # FP adder A1 input (persistent -- retained
+        self.A2     = [0] * 6   # across cycles when A1F/A2F==0, see _fadd)
+        self.M1     = [0] * 6   # FP multiplier M1 input (persistent)
+        self.M2     = [0] * 6   # FP multiplier M2 input (persistent)
         self.FAB1   = [0] * 7   # FA pipeline stage 1
         self.FAB2   = [0] * 7
         self.FMB1   = [0] * 7
@@ -1155,59 +1159,65 @@ def _fmul(st):
     """Stage 34000: floating multiplier."""
     if st.FMF != 1 or st.IVAL:
         return
-    m1 = [0] * 6
-    m2 = [0] * 6
     src_m1 = {0: st.FM, 1: st.DPXR, 2: st.DPYR, 3: st.TMR}
     src_m2 = {0: st.FA, 1: st.DPXR, 2: st.DPYR, 3: st.MDR}
-    rmov(src_m1[st.M1F], m1, 6)
-    rmov(src_m2[st.M2F], m2, 6)
+    rmov(src_m1[st.M1F], st.M1, 6)
+    rmov(src_m2[st.M2F], st.M2, 6)
     rmov(st.FMB2, st.FMB3, 7)
     rmov(st.FMB1, st.FMB2, 7)
-    fpmul(m1, m2, st.FMB1)
+    fpmul(st.M1, st.M2, st.FMB1)
 
 
 def _fadd(st):
-    """Stage 35000: floating adder."""
+    """Stage 35000: floating adder.
+
+    A1F==0 and A2F==0 are the FTN's "skip" targets (computed GOTO index 1
+    lands straight past the RMOV) -- real hardware just leaves A1/A2 holding
+    whatever they last had, since they're COMMON-block state, not locals.
+    st.A1/st.A2 must therefore persist across calls; a bare "FADD" (no
+    operands -- FADDF set by the mnemonic, A1F=A2F=0), the idiom every one
+    of the hand-written .S test programs uses to drain adder-pipeline
+    latency, depends on exactly this retention.
+    """
     if st.FADDF == 7 or (st.FADDF == 0 and st.A1F == 0):
         return
     st.FPAFLG = 0
     if st.FADDF != 0 and st.A1F in (6, 7):
         st.FPAFLG = 1
 
-    a1 = [0] * 6
-    a2 = [0] * 6
-
     if not st.FPAFLG:
         if st.FADDF != 0:
             src_a1 = {1: st.FM, 2: st.DPXR, 3: st.DPYR, 4: st.TMR}
             if st.A1F in src_a1:
-                rmov(src_a1[st.A1F], a1, 6)
+                rmov(src_a1[st.A1F], st.A1, 6)
             elif st.A1F >= 5:
-                rmov(st.ZERO6, a1, 6)
+                rmov(st.ZERO6, st.A1, 6)
+            # A1F == 0: retain st.A1 unchanged
         src_a2 = {1: st.FA, 2: st.DPXR, 3: st.DPYR, 4: st.MDR, 5: st.ZERO6}
         if st.A2F in src_a2:
-            rmov(src_a2[st.A2F], a2, 6)
+            rmov(src_a2[st.A2F], st.A2, 6)
         elif st.A2F == 6:
-            movprt(st.DPXR, 3, a2, 3, 6, 6, 4)
+            movprt(st.DPXR, 3, st.A2, 3, 6, 6, 4)
             ta2 = [0, 0]
             tcadd(st.SPFN, st.P512, ta2, 2)
             ta2[0] %= 4
-            movprt(ta2, 1, a2, 1, 2, 6, 2)
+            movprt(ta2, 1, st.A2, 1, 2, 6, 2)
         elif st.A2F == 7:
-            rmov(st.ZERO6, a2, 6)
-            movprt(st.DPXR, 1, a2, 1, 6, 6, 2)
-            a2[2] = (st.SPFN[1] & 3) * 4
+            rmov(st.ZERO6, st.A2, 6)
+            movprt(st.DPXR, 1, st.A2, 1, 6, 6, 2)
+            st.A2[2] = (st.SPFN[1] & 3) * 4
+        # A2F == 0: retain st.A2 unchanged
 
     rmov(st.FAB1, st.FAB2, 7)
     if st.FPAFLG:
-        movprt(a1, 1, st.FAB1, 1, 6, 7, 6)
+        movprt(st.A1, 1, st.FAB1, 1, 6, 7, 6)
         if st.A1F == 7:
-            movprt(a2, 1, st.FAB1, 1, 6, 7, 6)
+            movprt(st.A2, 1, st.FAB1, 1, 6, 7, 6)
         st.FAB1[6] = 0
         if (st.FAB1[2] >> 3) & 1:
             st.FAB1[6] = 1
     else:
-        fpadd(a1, a2, st.FAB1, st.FADDF, st.A1F, st.VALUE)
+        fpadd(st.A1, st.A2, st.FAB1, st.FADDF, st.A1F, st.VALUE)
 
 
 def _tma_fetch(st):
